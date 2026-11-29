@@ -1,0 +1,18 @@
+---
+title: What's new in 0.2.26
+description: A catch-all domain - the host * takes every host that reaches the node and no other domain routes.
+---
+
+0.2.26 updates a 0.2.25 panel like any other release: **Settings → Updates** shows it with its changelog, and **Update to 0.2.26** updates the panel, then each node. There is no database step to do by hand.
+
+## New
+
+- **Catch-all domain.** A domain whose host is `*` takes every host that reaches the service's node and no other domain there routes. Use it for custom hostnames a proxy sends to the node with their own `Host` header, such as Cloudflare for SaaS with the node as its fallback origin: no domain and no certificate per hostname. See [Catch-all domain](/guides/domains-and-https#catch-all-domain).
+  - Exact domains come first, then wildcard domains, then the catch-all.
+  - No DNS record and no Let's Encrypt certificate of its own: the node answers HTTPS with its default certificate, which Cloudflare's SSL/TLS **Full** accepts.
+  - One service per node, never the primary domain, not on the panel's own service.
+  - In the API and MCP, `domains.add` takes `host: "*"`.
+
+## After the update
+
+- The catch-all needs each node's agent 0.2.26. Until a node is updated it leaves the catch-all out of its routes, keeps serving the service's other domains, and the row reads **Update `<node>`**.

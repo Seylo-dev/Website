@@ -19,7 +19,7 @@ Certificates come from Let's Encrypt over HTTP, one per hostname, so the panel n
 
 ## Custom domains
 
-Click **Add domain**, enter the hostname (or a wildcard such as `*.example.com`, see [Wildcard domains](#wildcard-domains)) and the **Container port**. Left empty, it is the service's port: its first TCP port, or for an app built from a repository with none, the port its other domains use, else 80, the same `PORT` it gets (changed in 0.2.3: before, it suggested 3000). In **Edit routing**, an empty field keeps the domain's port. Changed in 0.2.12: the field takes any port, also one the app listens on without declaring it. On a service with TCP ports, the arrow at the end of the field lists them to pick from; before, the field was a list of those ports only. The row shows the record to create where the domain's DNS is managed: an `A` record (and `AAAA` when the node has IPv6) pointing at the node. When the zone is on Cloudflare, **Open Cloudflare DNS** opens Cloudflare with the record filled in; the panel never asks for a Cloudflare API token.
+Click **Add domain**, enter the hostname (or a wildcard such as `*.example.com`, see [Wildcard domains](#wildcard-domains), or `*`, see [Catch-all domain](#catch-all-domain)) and the **Container port**. Left empty, it is the service's port: its first TCP port, or for an app built from a repository with none, the port its other domains use, else 80, the same `PORT` it gets (changed in 0.2.3: before, it suggested 3000). In **Edit routing**, an empty field keeps the domain's port. Changed in 0.2.12: the field takes any port, also one the app listens on without declaring it. On a service with TCP ports, the arrow at the end of the field lists them to pick from; before, the field was a list of those ports only. The row shows the record to create where the domain's DNS is managed: an `A` record (and `AAAA` when the node has IPv6) pointing at the node. When the zone is on Cloudflare, **Open Cloudflare DNS** opens Cloudflare with the record filled in; the panel never asks for a Cloudflare API token.
 
 The panel checks the record through public resolvers and shows one of:
 
@@ -185,6 +185,26 @@ To use a certificate of your own, choose **Upload certificate** in the domain's 
 - Each node needs agent 0.2.25. A node with an older agent leaves the wildcard out of its routes and keeps serving the service's other domains; the row reads **Update `<node>`** until it is updated.
 
 In the API and MCP, `domains.add` takes `host: "*.example.com"`, `domains.list` returns `wildcard: true` and `certificate.wildcard` (`cloudflareEdge` or `noCertificate`), `domains.checkDns` returns the name it looked up as `probe`, and refusals carry `reason` `wildcardPublicSuffix`, `wildcardNodeDomain`, `wildcardPanelDomain`, `wildcardPanelService` or `wildcardPrimary`. `noRoute.reason` is `agentTooOld` on a node to update.
+
+## Catch-all domain
+
+New in 0.2.26. A domain whose host is `*` alone takes every host that reaches the service's node and that no other domain on the node routes, with the domain's port, path, access rules and redirect to HTTPS. Use it for hostnames you don't list one by one: custom domains that a proxy sends to the node with their own `Host` header, for example [Cloudflare for SaaS](https://developers.cloudflare.com/cloudflare-for-platforms/cloudflare-for-saas/) with the node behind its fallback origin. Your app reads the visitor's host name from the request and decides what to show.
+
+Click **Add domain** and enter `*`. It needs no DNS record of its own: whatever points at the node (an `A` record, or a proxy's origin) and is not routed elsewhere reaches it.
+
+**Order on a node.** Exact domains come first, then [wildcard domains](#wildcard-domains), then the catch-all, whichever service they are on. Next to Wings, the catch-all comes before the Wings fork's redirect of unknown hosts to HTTPS.
+
+**HTTPS.** The catch-all asks Let's Encrypt for nothing. The node answers HTTPS with its default certificate for every host it takes, and the row reads **Node's default certificate**. Behind Cloudflare with SSL/TLS **Full** (Cloudflare for SaaS included) visitors get Cloudflare's certificate and Cloudflare accepts the node's; **Full (strict)** refuses it, and a host pointed straight at the node gets a browser warning. The catch-all takes no uploaded certificate, since the node picks a certificate by the host name asked for.
+
+**Limits.**
+
+- One service per node: a catch-all on a second service of the same node is refused. One service may have several, each with its own path. A domain's host and path are unique in the panel, so `*` with the same path exists once.
+- Never the primary domain, and `${{service.DOMAINS}}` leaves it out.
+- Not on the panel's own service.
+- It takes every stray host pointed at the node, so adding it needs the right to edit the domains of every service on that node (owners and admins have it).
+- Each node needs agent 0.2.26. A node with an older agent leaves the catch-all out of its routes and keeps serving the service's other domains; the row reads **Update `<node>`**.
+
+In the API and MCP, `domains.add` takes `host: "*"`, `domains.list` returns `catchAll: true` and `certificate.wildcard: "nodeDefault"`, and refusals carry `reason` `catchAllTaken`, `catchAllPanelService` or `wildcardPrimary`.
 
 ## The visitor's address
 
