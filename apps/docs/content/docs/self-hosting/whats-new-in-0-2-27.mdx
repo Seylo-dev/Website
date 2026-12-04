@@ -1,0 +1,20 @@
+---
+title: What's new in 0.2.27
+description: Incidents - when a node goes down, the panel looks at it from outside, and once it is back the AI explains why.
+---
+
+0.2.27 updates a 0.2.26 panel like any other release: **Settings → Updates** shows it with its changelog, and **Update to 0.2.27** updates the panel, then each node. The panel migrates its database when it starts.
+
+## New
+
+- **Incidents.** When a watched node stops answering, restarts or loses its agent, the panel opens an incident. While the node is down, the panel checks it from outside. Once it is back, the node's read-only checks run and the AI names the cause, the timeline and what to do, with a ticket draft when the provider is at fault. Off until you turn it on in **Settings → Incidents**. See [Incidents](/features/incidents).
+  - Event-driven: nothing runs while every node answers, and a blip shorter than 60 seconds opens nothing. Nor does a panel that lost its own network.
+  - While a node is down: the panel's own connects, up to three other nodes pinging it and reading its ARP entry, and RIPEstat's BGP visibility of its IP block, every 15 minutes.
+  - Every watched node keeps a connectivity recorder (gateway, internet, link and panel every 10 seconds, on disk), so the analysis can tell a network cut from a power cut.
+  - The AI reads only fixed read-only checks and has no shell. It uses the AI assistant's key and budget, with a limit per incident ($2 by default).
+  - New alerts: **Incident opened**, **Incident analyzed** and, optionally, **Incident still ongoing**.
+
+## After the update
+
+- Incidents are off by default.
+- The node's checks, the recorder and probing from other nodes need each node's agent 0.2.27. An older node still gets incidents and the panel's look from outside; **Settings → Incidents** marks it.

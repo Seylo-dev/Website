@@ -1,0 +1,102 @@
+---
+title: Incidents
+description: When a node stops answering, restarts or loses its agent, the panel looks at it from outside, reads what happened once it is back, and has the AI explain why.
+---
+
+New in 0.2.27. An incident is opened when a watched node goes away. While it is down, the panel checks it from outside. Once it is back, the panel reads what the node recorded and has the AI work out the cause: the provider's network, its routing, power, the server itself or the agent. You get the timeline, what to do, and a ticket draft for the provider when the fault is theirs.
+
+Nothing runs on a timer while every node answers. The AI is only asked once per incident, after the node is back.
+
+## Turn it on
+
+**Settings → Incidents → Watch nodes and explain outages**. Owners and admins can change it. Once it is on, **Incidents** shows in the sidebar, with a red badge while one is ongoing. Anyone who can see nodes can open the incidents.
+
+The analysis uses the Anthropic key and monthly budget from **Settings → AI assistant** (see [The AI assistant](/features/mcp-and-ai#the-ai-assistant)). Without the AI, incidents still open, get their first looks and keep the node's checks, but nothing is analyzed.
+
+## What opens an incident
+
+- **A node stops answering.** The panel loses its agent for longer than **Open an incident after** (60 seconds by default). A shorter blip opens nothing. Nodes that drop within a few minutes of each other share one incident.
+- **A node restarted** (**Also open one when → A node rebooted**). When a node comes back with a new boot time, even if it came back before the 60 seconds were up.
+- **Only the agent stopped** (**Also open one when → The agent stopped but the server still answers**). The panel lost the agent, but it still reaches the machine's SSH or HTTPS port.
+
+Nothing opens for a reboot, a Docker update or a Seylo update someone started from the panel in the last 15 minutes. Nothing opens while the panel itself has no network either. Every agent disconnects then, so a lost node proves nothing. The panel checks again every minute and opens the incident once its own network is back, if the node is still away.
+
+The panel goes down with the node it runs on. For that node it only notices restarts, once it is back. Watch its outages from outside, for example with an [uptime check](/features/uptime-checks) on another server.
+
+## While a node is down: the first look
+
+About a minute after a node drops, and every 15 minutes while it stays away, the panel looks at it from outside:
+
+| Source | What it tells |
+| --- | --- |
+| The panel | Whether the node's SSH (22) and HTTPS (443) ports answer, are refused or time out |
+| Other nodes (**Ask the other nodes**) | Up to three other nodes ping it and connect to the same ports. One on the same network also reads its ARP entry: no ARP answer from the next machine on the same switch means the server is off, hung, or its link or port is down. **Confirm from another node** picks the node asked first. |
+| Public routing (**Public routing data**) | How many of RIPE's BGP collectors still see a route to the node's IP block (RIPEstat). Only the address is sent. Private and reserved addresses are never looked up. |
+
+The incident page sums it up in one line, worked out by rules without the AI: "Most of the internet lost the route to ...", "answers from il-ra but not from the panel", "does not answer even on its own network", and so on. **Still down** notifications repeat it.
+
+**Close incident** ends an ongoing incident by hand, for a node that is gone for good. Nothing is analyzed then.
+
+## Once it is back: evidence and the verdict
+
+When every node of the incident is back, its agent runs a fixed set of read-only checks on the outage window. The AI reads them and can ask for more of the same checks. It has no shell on your nodes and cannot change anything, so text that reaches a log cannot make it act.
+
+| Check | What it reads |
+| --- | --- |
+| Uptime and reboots | Boot time, uptime, the journal's boot list and `last` reboot and shutdown records |
+| Previous boot | The end of the previous boot's journal, and whether it ended with a clean shutdown |
+| Kernel log | Kernel messages in the window, the boot before included |
+| Out-of-memory kills | OOM kills in the window |
+| Link state | The main interface's state, carrier changes, `ip -s -s link` and `ethtool` |
+| NIC counters | The interface's error and drop counters |
+| Traffic history | Per-minute traffic from the recorder |
+| Recorder log | The connectivity recorder's samples (below) |
+| Services | Docker, containerd and Wings logs |
+| SSH logins | Accepted SSH logins and sessions, and a count of failed attempts. The failed lines themselves are never sent, since the user names in them come from whoever tried. |
+| Package updates | apt history and unattended upgrades (Debian and Ubuntu) |
+| BMC power log | `ipmitool sel elist`, when the machine has IPMI |
+| Crash dumps | `/var/crash`, pstore and kdump |
+| System errors | Error-level journal lines, sshd's left out |
+| Agent log | The Seylo agent's own log |
+
+Secrets, keys and emails are removed from every output before it leaves the node. IP addresses stay, so the ticket can name them. **Hide public IP addresses** replaces them with placeholders in what the AI reads and puts them back in the verdict.
+
+The incident page then shows:
+
+- **What happened**, with the cause, how sure the AI is, the impact and what was not related.
+- **What to do**, and **Ticket for the provider** when the fault is the provider's, ready to copy.
+- The node's traffic around the outage, a timeline, and every check with what the AI found in it. Click a check to read its raw output.
+- **Run analysis again** reads the checks again and asks the AI anew, for example after updating an older agent.
+
+## The connectivity recorder
+
+Every watched node checks its gateway and the internet (1.1.1.1) every 10 seconds. It also records whether its link is up and whether it is connected to the panel, and writes all of it to disk at once. This is what tells "the machine kept running but the network was gone" from "the machine was off". A gap in the samples without a clean stop before it points to a power cut, a crash or a hang.
+
+- **Connectivity recorder**: the 10-second samples, kept 3 days.
+- **Per-minute network history**: traffic and error counters per minute, kept 14 days.
+
+Both live in `/var/lib/seylo/netwatch` on the node. Unwatched nodes record nothing.
+
+## Settings
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| **Nodes to watch** | Every node | Which nodes open incidents and run the recorder |
+| **Open an incident after** | 60 seconds | How long the panel must lose a node first |
+| **Confirm from another node** | Any other node | The node asked first whether it reaches the one that is down |
+| **Also open one when** | Both on | Reboots, and an agent that stopped while the server answers |
+| **Connectivity recorder**, **Per-minute network history** | On | See above |
+| **Public routing data** | On | RIPEstat's BGP visibility while a node is down |
+| **Ask the other nodes** | On | Other nodes probe the one that is down |
+| **Model** | Opus | Sonnet costs less |
+| **Limit per incident** | $2 | The analysis stops and reports what it has when it reaches this |
+| **Hide public IP addresses** | Off | See above |
+| **Notify** | Opened and analysis ready on, still down off | Which incident alerts are sent; who gets them follows your [notification rules](/features/notifications) |
+
+## Older agents
+
+The node's checks, the recorder and probing from other nodes need the node's agent 0.2.27. A node on an older agent still gets incidents and the panel's own look from outside. Its checks say the agent needs an update, and **Settings → Incidents** marks it with **Update the agent to record and run checks**.
+
+## API and MCP
+
+`incidents.list`, `incidents.get`, `incidents.status`, `incidents.reanalyze`, `incidents.close`, `incidents.settings` and `incidents.updateSettings`. Reading needs the right to see nodes, closing and analyzing again to manage them, and the settings are for owners and admins.
