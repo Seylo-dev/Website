@@ -1,0 +1,19 @@
+---
+title: What's new in 0.2.28
+description: Builds stay on the service's CPU type - an arm64 node builds its own services and never an amd64 service's.
+---
+
+0.2.28 updates a 0.2.27 panel like any other release: **Settings → Updates** shows it with its changelog, and **Update to 0.2.28** updates the panel, then each node. Only the panel changed.
+
+## Fixed
+
+- **Builds stay on the right CPU type.** An image built on an arm64 node does not start on an amd64 node, and the other way round. The build node pick ignored that: once an arm64 node had **Build images on this node** on, an amd64 service's build could land there whenever it had more free build slots, and the new version failed to start. Now a service builds only on a node of the same type as the nodes it runs on. See [Where builds run](/guides/github-and-git#where-builds-run).
+  - Its own node still comes first, then the least busy builder of its type. A builder of the other type never takes it.
+  - A **Build node** of the other type is greyed out in the picker and refused by the API. A deploy whose chosen node no longer matches, after a move, stops and says which type to pick.
+  - A service placed on nodes of both types can't be built. Its deploys say so; deploy an image made for both types instead.
+  - **Builds on** on the **Deployments** tab names the missing type when no builder of it is online.
+- API: `builds.getSettings` returns each node's `arch` and the service's `targetArches`, and `builds.updateSettings` refuses a build node of another type (`reason: archMismatch`).
+
+## After the update
+
+- Nothing to do. Nodes report their CPU type since 0.1.0, so no node needs an update for this.
