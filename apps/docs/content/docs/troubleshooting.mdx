@@ -133,7 +133,7 @@ New in 0.2.2: for a repository read through the connected GitHub account, the **
 </Accordion>
 
 <Accordion title="An organization's private repositories are missing">
-New in 0.2.2. The connected GitHub account lists only what GitHub shows it. An organization that restricts OAuth app access hides its private repositories from a device login until an organization owner approves the panel's app (`github.com/organizations/<org>/settings/oauth_application_policy`), and an organization can require approval for fine-grained tokens too. Ask an owner to approve it, or install the GitHub App on the organization, which needs neither.
+New in 0.2.2. The connected GitHub account lists only what GitHub shows it. An organization that restricts OAuth app access, the default for new organizations, hides its private repositories from a device login until it approves the panel's OAuth App, and an organization can require approval for fine-grained tokens too. Since 0.2.29, **Settings → GitHub** lists the account's organizations: one marked **Not approved** has a **Connect** button to GitHub's page for the App, where an owner clicks **Grant** and a member clicks **Request** (an owner then approves it at `github.com/organizations/<org>/settings/oauth_application_policy`). If the organization is not in the list, check it by name under the list. See [Organizations](/guides/github-and-git#organizations). Installing the GitHub App on the organization needs none of this.
 </Accordion>
 
 <Accordion title="A clone fails and the deploy says the repository may be private">

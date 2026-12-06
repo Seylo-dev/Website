@@ -1,0 +1,27 @@
+---
+title: What's new in 0.2.29
+description: Settings → GitHub lists the connected account's organizations, with a Connect button for one that blocks the panel.
+---
+
+0.2.29 updates a 0.2.28 panel like any other release: **Settings → Updates** shows it with its changelog, and **Update to 0.2.29** updates the panel, then each node. Only the panel changed.
+
+## New
+
+- **See which GitHub organizations block the connected account.** An organization that restricts OAuth app access, which GitHub turns on for every new organization, hides its private repositories from the panel's device login without any error: they just drop out of the repository list. **Settings → GitHub → Private repositories without the App** now has an **Organizations** list under the account, with each organization's status. See [Organizations](/guides/github-and-git#organizations).
+  - **Can read**: the account reads the organization's private repositories. The account's role (**Owner** or **Member**) shows next to it.
+  - **Not approved**: the organization blocks the panel's OAuth App. **Connect** opens GitHub's page for that App, where an owner clicks **Grant** next to the organization and a member clicks **Request**. A member's request waits for an owner at `github.com/organizations/<org>/settings/oauth_application_policy`, which the row links.
+  - **Invitation pending**: the account was invited and has not joined. **Accept on GitHub** opens the invitation.
+  - **Refused**: GitHub refused the check for another reason, for example single sign-on. GitHub's answer shows under the row.
+- **Check again** asks GitHub again after you grant or request access, and so does coming back to the panel's tab.
+- **Check it by name.** GitHub also leaves a blocking organization out of the account's own organization list while your membership in it is private (the default). Type its name under the list and click **Check**. The panel keeps it in the list from then on, and drops it once the account is no longer a member.
+- The device login asks for `read:org` as well as `repo`, so the panel can read the account's organization memberships.
+- API and MCP: `github.accountOrgs` lists the organizations with `status` (`allowed`, `blocked`, `invited` or `unknown`), the account's `role`, `connectUrl` and `needsReadOrg`. `github.checkAccountOrg` checks one by name and keeps it.
+
+## Fixed
+
+- The connected account's device login used the release's own OAuth App even when the panel sets another one with `SEYLO_GITHUB_CLIENT_ID`. It now uses the same OAuth App as GitHub sign-in, so **Connect** opens the page of the App the token belongs to.
+
+## After the update
+
+- Nothing to run on the servers. Nodes need no update for this.
+- If a device login reads your private repositories, it was made with `repo` only. The **Organizations** list says so and offers **Connect again**, which adds `read:org` and replaces the token in place: services that read their repository through the account keep it.

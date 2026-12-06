@@ -73,7 +73,7 @@ New in 0.2.15: on the **Source** tab of a service connected to a repository, thr
 
 Owners and admins connect it in one of two ways:
 
-- **Connect a GitHub account**: the device flow, like `gh auth login`. It needs the panel's GitHub sign-in to be set up; otherwise the page says so, and a token still works.
+- **Connect a GitHub account**: the device flow, like `gh auth login`, with the `repo` and `read:org` scopes (`read:org` since 0.2.29, so the panel can read the account's organizations). It uses the same OAuth App as GitHub sign-in and needs that to be set up; otherwise the page says so, and a token still works.
 - **Use a token** (new in 0.2.2): paste a personal access token from [github.com/settings/tokens](https://github.com/settings/tokens). Either fine-grained, with **Contents: Read** and **Metadata: Read** on the repositories you deploy, plus **Webhooks: Read and write** for push-to-deploy, or classic, with the `repo` scope. **Check and save** asks GitHub first: it must accept the token, a classic one must have `repo`, and a fine-grained one must reach a repository and read its contents. Otherwise it says what is missing and stores nothing.
 
 The card then shows the login, how it was connected (**Device login** or **Personal access token**, and **Fine-grained**) and the scopes. The token is stored encrypted and never shown again. While an account is connected, the card offers **Use a token instead** (after a device login) or **Replace the token**, and **Disconnect** (since 0.2.8; before, only **Disconnect**). Through the API (`github.tokenConnect`, or the device flow), connecting again replaces the account in place, and the services that use it keep it.
@@ -82,7 +82,20 @@ The card then shows the login, how it was connected (**Device login** or **Perso
 
 **Push to deploy.** Connecting a repository through the account creates a webhook on that repository with the account's token, for pushes and pull requests, at `https://<panel domain>/api/hooks/github-repo/<id>`, with a secret of its own that every delivery is checked against. That needs a panel domain, an account that administers the repository, and a token that may create webhooks: a device login or classic token with `repo`, or a fine-grained token with **Webhooks: Read and write**. Without them, the panel reads the branch every minute instead, and the Source tab says why, for example "The panel has no domain yet, so GitHub cannot reach it". With a working webhook it still reads the branch every 5 minutes, in case a delivery is lost. Once an hour the panel creates missing webhooks again, so a panel domain set later turns them on within the hour. Pull request previews need the webhook.
 
-**Organizations.** An organization that restricts OAuth app access hides its private repositories from a device login until an organization owner approves the panel's app at `github.com/organizations/<org>/settings/oauth_application_policy`. Organizations can also require approval for fine-grained tokens. Until then, those repositories are missing from the lists. The GitHub App installed on the organization needs neither.
+#### Organizations
+
+An organization that restricts OAuth app access, which GitHub turns on for every new organization, treats the panel's device login as if the account were not a member until it approves the panel's OAuth App. Its private repositories are then missing from the lists, with no error. Organizations can also require approval for fine-grained tokens. The GitHub App installed on the organization needs neither.
+
+New in 0.2.29: the card lists the account's **Organizations** under the account line, with what the account can do in each:
+
+- **Can read**: it reads the organization's private repositories, with the account's role (**Owner** or **Member**).
+- **Not approved**: the organization blocks the panel's OAuth App. **Connect** opens GitHub's page for that App (`github.com/settings/connections/applications/<client id>`). There an owner clicks **Grant** next to the organization; a member clicks **Request**, and the request waits for an owner at `github.com/organizations/<org>/settings/oauth_application_policy`, which the row links. Only a device login is blocked this way.
+- **Invitation pending**: the account was invited and has not joined. **Accept on GitHub** opens the invitation.
+- **Refused**: GitHub refused the check for another reason, for example an organization that requires single sign-on. GitHub's answer shows under the row.
+
+The panel asks GitHub each time the page opens, on **Check again**, and when you come back to the panel's tab, so a grant on GitHub shows as soon as you return. GitHub leaves a blocking organization out of the account's own organization list while the membership is private, which is the default, so the list also checks the account's public memberships and the owners of repositories services read through the account. One that still does not show can be checked by name under the list (**Check**); the panel keeps it in the list until the account is no longer a member.
+
+A device login from before 0.2.29 has only the `repo` scope. The list then says GitHub may leave organizations out and offers **Connect again**, which adds `read:org` and replaces the token in place. A classic token without `read:org` gets the same note: add the scope to the token on GitHub. Through the API: `github.accountOrgs` and `github.checkAccountOrg`.
 
 **Disconnect** removes the token and the webhooks it made. Services that read their repository through it fail to deploy until an account is connected again or they get another source; revoke the token on github.com too. An account connected after a Disconnect makes no webhooks by itself: those services poll their branch every minute until you connect their repository again on the **Source** tab. Connecting another GitHub login over the account through the API removes the old login's webhooks first, while the panel still has its token, and creates them again with the new one within the hour. When GitHub rate limits the token, lists and connects say so and ask you to try again, instead of reporting a missing repository.
 
